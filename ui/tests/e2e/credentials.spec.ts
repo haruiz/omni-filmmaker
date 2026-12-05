@@ -1,0 +1,31 @@
+import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+
+test("register, explicitly verify, sign in and retain only public session data", async ({ page }) => {
+  const email = `movie-${Date.now()}@example.com`;
+  const password = "a long browser test password";
+  await page.goto("/register");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create your account" }).click();
+  await expect(page.getByText("If eligible, check your email for the next step.")).toBeVisible();
+  const root = resolve(process.cwd(), "..");
+  const link = execFileSync(resolve(root, ".venv/bin/python"), [resolve(root, "tests/e2e_support.py"), email], { env: process.env, cwd: root, encoding: "utf8" }).trim();
+  await page.goto(link);
+  await page.getByRole("button", { name: "Verify your email", exact: true }).click();
+  await expect(page.getByText("Your email is verified. You can sign in.")).toBeVisible();
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.reload();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  const session = await (await page.request.get("/api/auth/session")).json();
+  expect(session.user.email).toBe(email);
+  expect(Object.keys(session).sort()).toEqual(["expires", "user"]);
+  expect(JSON.stringify(session)).not.toContain("backend_token");
+  const cookies = await page.context().cookies();
+  expect(cookies.find((cookie) => cookie.name.startsWith("next-auth.session-token"))?.httpOnly).toBe(true);
+});

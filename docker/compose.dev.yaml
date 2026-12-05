@@ -1,0 +1,68 @@
+x-python-watch: &python-watch
+  watch:
+    - action: sync+restart
+      path: ../src
+      target: /app/src
+      initial_sync: true
+      ignore: ["**/__pycache__/", "**/*.pyc", "**/.env", "**/.env.*", "**/.adk/"]
+    - action: rebuild
+      path: ../pyproject.toml
+    - action: rebuild
+      path: ../uv.lock
+    - action: rebuild
+      path: ./Dockerfile.backend
+
+services:
+  api:
+    build:
+      target: development
+    develop: *python-watch
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+
+  runtime:
+    build:
+      target: development
+    develop: *python-watch
+
+  production-worker:
+    build:
+      target: development
+    develop: *python-watch
+
+  maintenance-worker:
+    build:
+      target: development
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+    develop: *python-watch
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  ui:
+    build:
+      target: development
+    ports:
+      - "127.0.0.1:${UI_PORT:-3000}:3000"
+    develop:
+      watch:
+        - action: sync
+          path: ../ui
+          target: /app
+          initial_sync: true
+          ignore: [node_modules/, .next/, .env, ".env.*", package.json, yarn.lock, package-lock.json]
+        - action: rebuild
+          path: ../ui/package.json
+        - action: rebuild
+          path: ../ui/yarn.lock
+        - action: rebuild
+          path: ./Dockerfile.ui
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"

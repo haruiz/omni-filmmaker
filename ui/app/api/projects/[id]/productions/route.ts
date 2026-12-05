@@ -1,0 +1,3 @@
+import { NextRequest } from "next/server";
+import { proxyJson } from "@/lib/http/server";
+export async function POST(request:NextRequest,context:{params:Promise<{id:string}>}) {const p=await context.params;return proxyJson(request,`/v1/projects/${encodeURIComponent(p.id)}/productions`);}

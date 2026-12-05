@@ -1,0 +1,5 @@
+# Use with compose.yaml. Terminate HTTPS at your host ingress/reverse proxy.
+services:
+  ui:
+    ports:
+      - "127.0.0.1:${UI_PORT:-3000}:3000"

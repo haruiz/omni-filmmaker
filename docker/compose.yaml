@@ -1,0 +1,154 @@
+x-backend: &backend
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.backend
+    target: production
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 60s
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://omni:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/omni
+    ADK_SESSION_DATABASE_URL: postgresql+psycopg://omni:${RUNTIME_DB_PASSWORD:?Set RUNTIME_DB_PASSWORD}@runtime-db:5432/omni_runtime
+    GCS_BUCKET_NAME: ${GCS_BUCKET_NAME:?Set GCS_BUCKET_NAME}
+    APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN}
+    INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?Set INTERNAL_API_SECRET}
+    TOKEN_HASH_KEY: ${TOKEN_HASH_KEY:?Set TOKEN_HASH_KEY}
+    OUTBOX_ENCRYPTION_KEY: ${OUTBOX_ENCRYPTION_KEY:?Set OUTBOX_ENCRYPTION_KEY}
+    SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+    GOOGLE_APPLICATION_CREDENTIALS: /run/google/adc.json
+    IMAGE_GENERATION_MODEL: ${IMAGE_GENERATION_MODEL:-gemini-3.1-flash-image}
+    DESCRIPTION_GENERATION_MODEL: ${DESCRIPTION_GENERATION_MODEL:-gemini-flash-latest}
+    PRODUCTION_RUNTIME_URL: http://runtime:8001
+    PRODUCTION_RUNTIME_HOST: 0.0.0.0
+    PRODUCTION_RUNTIME_SERVICE_TOKEN: ${PRODUCTION_RUNTIME_SERVICE_TOKEN:?Set a distinct runtime token}
+    PRODUCTION_WORKER_CONCURRENCY: ${PRODUCTION_WORKER_CONCURRENCY:-1}
+    PRODUCTION_LEASE_SECONDS: ${PRODUCTION_LEASE_SECONDS:-60}
+    PRODUCTION_HEARTBEAT_SECONDS: ${PRODUCTION_HEARTBEAT_SECONDS:-15}
+    PRODUCTION_SCAN_SECONDS: ${PRODUCTION_SCAN_SECONDS:-5}
+    PRODUCTION_RECONCILIATION_START_SECONDS: ${PRODUCTION_RECONCILIATION_START_SECONDS:-120}
+    PRODUCTION_RECONCILIATION_WINDOW_SECONDS: ${PRODUCTION_RECONCILIATION_WINDOW_SECONDS:-120}
+    PRODUCTION_RECONCILIATION_INTERVAL_SECONDS: ${PRODUCTION_RECONCILIATION_INTERVAL_SECONDS:-30}
+    PRODUCTION_RECONCILIATION_PASS_SECONDS: ${PRODUCTION_RECONCILIATION_PASS_SECONDS:-20}
+    PRODUCTION_RECONCILIATION_NOTICE_SECONDS: ${PRODUCTION_RECONCILIATION_NOTICE_SECONDS:-1800}
+    PRODUCTION_PROVIDER_DEADLINE_SECONDS: ${PRODUCTION_PROVIDER_DEADLINE_SECONDS:-1800}
+    PRODUCTION_MEDIA_DEADLINE_SECONDS: ${PRODUCTION_MEDIA_DEADLINE_SECONDS:-600}
+    PRODUCTION_ACTIVE_DEADLINE_SECONDS: ${PRODUCTION_ACTIVE_DEADLINE_SECONDS:-7200}
+  volumes:
+    - ./credentials:/run/google:ro
+  depends_on:
+    db-init:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: omni
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: omni
+    volumes:
+      - app-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  runtime-db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: omni
+      POSTGRES_PASSWORD: ${RUNTIME_DB_PASSWORD:?Set RUNTIME_DB_PASSWORD}
+      POSTGRES_DB: omni_runtime
+    volumes:
+      - runtime-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db-init:
+    <<: *backend
+    restart: "no"
+    command: [python, -m, omni_filmmaker.infrastructure.persistence.database]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 30s
+
+  runtime:
+    <<: *backend
+    command: [python, -m, omni_filmmaker.runtime.production]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      runtime-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 30s
+
+  production-worker:
+    <<: *backend
+    command: [python, -m, omni_filmmaker.workers.production]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      runtime:
+        condition: service_healthy
+
+  maintenance-worker:
+    <<: *backend
+    command: [python, -m, omni_filmmaker.workers.maintenance]
+
+  ui:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.ui
+      target: production
+    init: true
+    restart: unless-stopped
+    environment:
+      NEXTAUTH_URL: ${APP_ORIGIN:?Set APP_ORIGIN}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Set NEXTAUTH_SECRET}
+      INTERNAL_API_URL: http://api:8000
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?Set INTERNAL_API_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET}
+      TRUST_INGRESS_CLIENT_IP: ${TRUST_INGRESS_CLIENT_IP:-false}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/auth/providers').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  app-db:
+  runtime-db:

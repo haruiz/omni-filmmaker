@@ -1,0 +1,25 @@
+import { test,expect } from "@playwright/test";
+import { registerAndLogin,createMovie } from "./helpers/auth";
+test("logout revokes cookie replay and conceals other tabs and browser history",async({page,context})=>{
+ const email=`private-${Date.now()}@example.com`;
+ await registerAndLogin(page,email);
+ const projectUrl=await createMovie(page,"Only the first owner");
+ const before=await (await page.request.get("/api/auth/session")).json();
+ const csrf=await (await page.request.get("/api/auth/csrf")).json();
+ await page.request.post("/api/auth/session",{data:{csrfToken:csrf.csrfToken,data:{user:{id:"forged-owner"},backendToken:"forged"}}});
+ const after=await (await page.request.get("/api/auth/session")).json();
+ expect(after.user.id).toBe(before.user.id);expect(JSON.stringify(after)).not.toContain("backendToken");
+ await page.route("**/api/session/revoke",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:{code:"unavailable",message:"Please retry."}})}),{times:1});
+ await page.getByRole("button",{name:"Sign out",exact:true}).click();await expect(page.locator(".MuiAlert-root")).toBeVisible();await expect(page.getByText(email,{exact:true})).toBeVisible();
+ const replay=(await context.cookies()).filter(cookie=>cookie.name.startsWith("next-auth.session-token")).map(cookie=>`${cookie.name}=${cookie.value}`).join("; ");
+ const second=await context.newPage();await second.goto("/projects");await expect(second.getByText(email,{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Sign out",exact:true}).click();await expect(page).toHaveURL(/\/login/);
+ const response=await page.request.get("/api/projects",{headers:{Cookie:replay}});expect(response.status()).toBe(401);
+ await second.bringToFront();await expect(second).toHaveURL(/\/login/);
+ await page.goBack();await expect(page.getByText(email,{exact:true})).not.toBeVisible();
+ await second.close();
+ await registerAndLogin(page,`second-${Date.now()}@example.com`);
+ await expect(page.getByText("Only the first owner",{exact:true})).not.toBeVisible();
+ await page.goto(projectUrl);await expect(page.getByRole("img",{name:"Project reference"})).not.toBeVisible();
+ expect((await page.request.get(`/api/projects/${projectUrl.split("/").pop()}/reference`)).status()).toBe(404);
+});

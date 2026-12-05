@@ -1,0 +1,23 @@
+.git/
+.venv/
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.env
+.env.*
+!**/.env.example
+*.log
+coverage/
+output_videos/
+
+# Nested app caches and credentials must never enter either build context.
+**/node_modules/
+**/.next/
+**/__pycache__/
+**/.adk/
+**/.env
+**/.env.*
+docker/credentials/
+.agents/
+.codex/

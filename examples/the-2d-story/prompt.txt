@@ -1,0 +1,94 @@
+
+Story: The Boy and His Dog
+
+Style: Retro 2D side-scrolling game • Pixel art • Cinematic camera • No
+HUD or score indicators
+
+  ------------------------------------------------------------------------
+  Time         Scene             Visuals               Camera
+  ------------ ----------------- --------------------- -------------------
+  0:00–0:05    Level Begins      The sun rises over a  Slow side pan
+                                 pixel-art forest. The revealing the
+                                 boy and his loyal dog world.
+                                 stand at the start of 
+                                 the level. The dog    
+                                 happily barks and     
+                                 looks ahead.          
+
+  0:05–0:10    Adventure Starts  They begin running    Side-scrolling
+                                 together through      tracking shot.
+                                 grassy platforms.     
+                                 Trees sway, birds     
+                                 fly, and coins        
+                                 sparkle overhead.     
+
+  0:10–0:15    First Challenge   A wide gap appears.   Slight slow motion
+                                 The boy jumps while   during the jump.
+                                 the dog follows with  
+                                 a perfectly timed     
+                                 leap.                 
+
+  0:15–0:20    The Hidden Block  The boy bumps a       Zoom toward the
+                                 mystery block. A      floating key.
+                                 glowing key pops out  
+                                 instead of a          
+                                 power-up. The dog     
+                                 excitedly chases it.  
+
+  0:20–0:25    Obstacle Course   They dodge mushrooms, Fast tracking shot
+                                 rolling logs, and     with parallax
+                                 spikes while keeping  background.
+                                 perfect rhythm        
+                                 together.             
+
+  0:25–0:30    The Cave          They enter a blue     Camera slowly
+                                 crystal cave. The     follows from
+                                 environment becomes   behind.
+                                 darker with glowing   
+                                 crystals reflecting   
+                                 on the characters.    
+
+  0:30–0:38    The Locked Gate   They reach a giant    Dramatic zoom on
+                                 castle gate. The key  the opening gate.
+                                 fits perfectly,       
+                                 opening the entrance  
+                                 with bright golden    
+                                 light.                
+
+  0:38–0:46    Final Escape      The castle begins     Fast cinematic
+                                 collapsing. The boy   side-scrolling
+                                 and dog sprint        chase.
+                                 through falling       
+                                 rocks, narrowly       
+                                 avoiding danger.      
+
+  0:46–0:54    Victory Hill      They burst out of the Camera pulls back
+                                 castle and climb a    to reveal the
+                                 grassy hill           landscape.
+                                 overlooking the       
+                                 world. The sky turns  
+                                 orange with sunset.   
+
+  0:54–1:00    The End… Or Next  The dog digs up a     Slow zoom out,
+               Level?            mysterious glowing    ending on the map.
+                                 map pointing toward   
+                                 another distant pixel 
+                                 kingdom. The boy      
+                                 smiles. Fade to black 
+                                 with “To Be           
+                                 Continued”.           
+  ------------------------------------------------------------------------
+
+Visual Style Notes
+
+-   Bright, modern pixel-art aesthetic inspired by classic 16-bit
+    platformers.
+-   Cool blue and teal color palette with warm orange sunsets for
+    contrast.
+-   Smooth parallax backgrounds with mountains, forests, caves, and
+    castles.
+-   No score, timer, lives, or HUD elements.
+-   Cinematic framing while preserving the retro side-scrolling game
+    look.
+-   The dog should be expressive and playful, acting as a true companion
+    rather than just following the boy.
